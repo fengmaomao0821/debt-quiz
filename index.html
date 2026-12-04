@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="债市题库">
+<meta name="theme-color" content="#16447a">
+<title>债市题库 · 中债/上清</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  --bg:#f4f6f9; --card:#ffffff; --text:#16202c; --sub:#6b7787; --line:#e4e9f0;
+  --primary:#16447a; --primary-2:#2a6db5; --accent:#d98324;
+  --ok:#1f8f52; --ok-bg:#e8f6ee; --bad:#c8362f; --bad-bg:#fdecea;
+  --fav:#e0a300;
+  --fs:16px; --radius:14px;
+}
+html[data-theme="dark"]{
+  --bg:#0f141b; --card:#171f29; --text:#e6ecf4; --sub:#8b9aab; --line:#26313f;
+  --primary:#3d7fc4; --primary-2:#4d94dd; --accent:#e0a24a;
+  --ok:#4cc38a; --ok-bg:#12301f; --bad:#f2726b; --bad-bg:#331816;
+  --fav:#f0b625;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{
+  background:var(--bg);color:var(--text);font-size:var(--fs);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
+  line-height:1.65;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;border:none;background:none;padding:0;cursor:pointer}
+input,select{font-family:inherit;font-size:inherit;color:inherit}
+.hide{display:none!important}
+
+header{
+  position:sticky;top:0;z-index:30;background:var(--card);border-bottom:1px solid var(--line);
+  padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:10px;
+}
+header .ttl{font-size:17px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .badge{font-size:12px;color:var(--sub);background:var(--bg);border-radius:20px;padding:3px 10px}
+header .badge:empty{display:none}
+header .ibtn{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  background:var(--bg);color:var(--primary);font-size:17px}
+
+main{padding:14px 14px calc(env(safe-area-inset-bottom) + 78px)}
+.view{display:none}
+.view.on{display:block}
+
+.card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:12px;border:1px solid var(--line)}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.muted{color:var(--sub);font-size:13px}
+.tiny{font-size:12px;color:var(--sub)}
+
+.chip{
+  padding:7px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);
+  font-size:14px;color:var(--sub);transition:background-color .12s,color .12s,border-color .12s;
+}
+.chip.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:500}
+.chip.sm{padding:5px 11px;font-size:13px}
+
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:6px;width:100%;
+  padding:14px;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;font-size:16px;
+}
+.btn:active{opacity:.86}
+.btn.ghost{background:var(--card);color:var(--primary);border:1px solid var(--primary)}
+.btn.soft{background:var(--bg);color:var(--text);border:1px solid var(--line);font-weight:500}
+.btn.danger{background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad)}
+
+nav{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;
+  background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);
+}
+nav button{flex:1;padding:8px 0 9px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--sub);font-size:11px}
+nav button .ic{font-size:20px;line-height:1.2}
+nav button.on{color:var(--primary);font-weight:600}
+
+.qmeta{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.tag{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--bg);color:var(--sub)}
+.tag.type{background:#eef3fa;color:var(--primary)}
+html[data-theme="dark"] .tag.type{background:#1b2a3c;color:var(--primary-2)}
+.stem{font-size:calc(var(--fs) + 1px);line-height:1.75;margin:6px 0 14px;word-break:break-word}
+.opts{display:flex;flex-direction:column;gap:9px}
+.opt{
+  display:flex;gap:10px;align-items:flex-start;padding:12px 13px;border-radius:12px;
+  background:var(--card);border:1.5px solid var(--line);transition:.15s;text-align:left;width:100%;
+}
+.opt .k{
+  flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--sub);margin-top:1px;
+}
+.opt .v{flex:1;font-size:15px;line-height:1.6;word-break:break-word}
+.opt.sel{border-color:var(--primary);background:var(--bg)}
+.opt.sel .k{background:var(--primary);border-color:var(--primary);color:#fff}
+.opt.right{border-color:var(--ok);background:var(--ok-bg)}
+.opt.right .k{background:var(--ok);border-color:var(--ok);color:#fff}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.wrong .k{background:var(--bad);border-color:var(--bad);color:#fff}
+.opt.dim{opacity:.62}
+
+.fb{margin-top:14px;padding:12px;border-radius:12px;font-size:14px;line-height:1.7}
+.fb.ok{background:var(--ok-bg);color:var(--ok)}
+.fb.no{background:var(--bad-bg);color:var(--bad)}
+.fb b{font-size:15px}
+
+.pbar{height:4px;background:var(--line);border-radius:3px;overflow:hidden;margin:2px 0 12px}
+.pbar i{display:block;height:100%;background:var(--primary);transition:.25s;border-radius:3px}
+
+.actions{display:flex;gap:10px;margin-top:16px}
+.actions .btn{padding:12px}
+
+.stat{display:flex;gap:10px}
+.stat > div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat .n{font-size:22px;font-weight:700;line-height:1.2}
+.stat .l{font-size:11px;color:var(--sub);margin-top:2px}
+
+.bar{display:flex;align-items:center;gap:10px;margin:9px 0}
+.bar .nm{width:92px;font-size:13px;color:var(--sub);flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .tr{flex:1;height:8px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--primary);border-radius:5px}
+.bar .pc{width:44px;text-align:right;font-size:12px;color:var(--sub);flex:none}
+
+.item{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.item:last-child{border-bottom:none}
+.item .txt{flex:1;font-size:14px;line-height:1.55;word-break:break-word}
+.item .no{flex:none;width:22px;height:22px;border-radius:6px;background:var(--bg);color:var(--sub);
+  font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+
+.flash{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;min-height:240px;
+  display:flex;flex-direction:column;justify-content:center}
+#reciteArea{padding-bottom:14px}
+.flash .ans{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.ansline{font-size:14px;line-height:1.9}
+
+.timer{font-variant-numeric:tabular-nums;font-weight:700;color:var(--primary)}
+.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:8px}
+.sheet b{height:40px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;
+  align-items:center;justify-content:center;font-size:13px;font-weight:500;color:var(--sub)}
+.sheet b.done{background:var(--primary);color:#fff;border-color:var(--primary)}
+.sheet b.cur{outline:2px solid var(--accent);outline-offset:1px}
+
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);transform:translateX(-50%) translateY(10px);
+  background:rgba(20,24,32,.9);color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;z-index:99;
+  opacity:0;pointer-events:none;transition:.22s}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.sheetmask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:none}
+.sheetmask.on{display:block}
+.sheetbox{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--card);border-radius:18px 18px 0 0;
+  padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);max-height:76vh;overflow:auto;transform:translateY(100%);transition:.25s}
+.sheetbox.on{transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="ttl" id="hTitle">债市题库</div>
+  <div class="badge" id="hBadge"></div>
+  <button class="ibtn" id="hRight" aria-label="搜索">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 L21 21"></path>
+    </svg>
+  </button>
+</header>
+
+<main>
+  <section class="view on" id="v-practice">
+    <div class="card" id="setupCard">
+      <h3>选择刷题范围</h3>
+      <div class="row" id="fSubject"></div>
+      <div class="row" id="fSource" style="margin-top:10px"></div>
+      <div class="row" id="fType" style="margin-top:10px"></div>
+      <div style="margin-top:14px" class="row" id="fMode">
+        <button class="chip sm" data-mode="seq">顺序</button>
+        <button class="chip sm" data-mode="rand">随机</button>
+      </div>
+      <p class="tiny" id="poolInfo" style="margin:12px 0 0"></p>
+    </div>
+    <button class="btn" id="btnStart">开始刷题</button>
+    <div class="card" id="todayCard" style="margin-top:12px"></div>
+  </section>
+
+  <section class="view" id="v-quiz">
+    <div class="pbar"><i id="qBar" style="width:0%"></i></div>
+    <div class="qmeta" id="qMeta"></div>
+    <div class="stem" id="qStem"></div>
+    <div class="opts" id="qOpts"></div>
+    <div class="fb hide" id="qFb"></div>
+    <div class="actions">
+      <button class="btn soft" id="btnPrev">上一题</button>
+      <button class="btn" id="btnNext">下一题</button>
+    </div>
+    <div class="actions">
+      <button class="btn soft" id="btnFav">☆ 收藏</button>
+      <button class="btn soft" id="btnExit">结束</button>
+    </div>
+  </section>
+
+  <section class="view" id="v-recite">
+    <div class="card">
+      <h3>背诵范围</h3>
+      <div class="row" id="rSubject"></div>
+      <div class="row" id="rSource" style="margin-top:10px"></div>
+      <p class="tiny" id="rPoolInfo" style="margin:12px 0 0"></p>
+    </div>
+    <button class="btn" id="btnRecite">开始背诵</button>
+    <div id="reciteArea" class="hide" style="margin-top:14px">
+      <div class="pbar"><i id="rBar" style="width:0%"></i></div>
+      <div class="flash" id="flashCard"></div>
+      <div class="actions" id="rActions"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-wrong">
+    <div class="stat" style="margin-bottom:12px">
+      <div><div class="n" id="wTotal">0</div><div class="l">错题总数</div></div>
+      <div><div class="n" id="wDue">0</div><div class="l">今日待复习</div></div>
+      <div><div class="n" id="wFixed">0</div><div class="l">已消灭</div></div>
+    </div>
+    <div class="row" style="margin-bottom:12px" id="wFilter"></div>
+    <div class="card">
+      <div class="actions" style="margin:0 0 6px">
+        <button class="btn" id="btnWReview">复习待复习</button>
+        <button class="btn ghost" id="btnWAll">全部错题</button>
+      </div>
+      <div id="wList"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-exam">
+    <div class="card" id="examSetup">
+      <h3>模拟考试</h3>
+      <div class="row" id="eSubject"></div>
+      <div class="row" id="ePreset" style="margin-top:12px"></div>
+      <p class="tiny" id="eInfo" style="margin:12px 0 0"></p>
+    </div>
+    <button class="btn" id="btnExamStart">开始考试</button>
+    <div class="card" id="examHistory" style="margin-top:12px"></div>
+  </section>
+
+  <section class="view" id="v-examrun">
+    <div class="qmeta">
+      <span class="tag" id="eIdx"></span>
+      <span class="tag timer" id="eTimer"></span>
+      <span style="flex:1"></span>
+      <button class="chip sm" id="btnSheet">答题卡</button>
+    </div>
+    <div class="stem" id="eStem"></div>
+    <div class="opts" id="eOpts"></div>
+    <div class="actions">
+      <button class="btn soft" id="ePrev">上一题</button>
+      <button class="btn" id="eNext">下一题</button>
+    </div>
+    <div class="actions"><button class="btn danger" id="eSubmit">交卷</button></div>
+  </section>
+
+  <section class="view" id="v-result">
+    <div class="card" id="resCard"></div>
+    <button class="btn" id="btnResList">查看逐题解析</button>
+    <div id="resList" style="margin-top:12px"></div>
+  </section>
+
+  <section class="view" id="v-me">
+    <div class="stat" style="margin-bottom:12px">
+      <div><div class="n" id="mDone">0</div><div class="l">累计做题</div></div>
+      <div><div class="n" id="mAcc">0%</div><div class="l">正确率</div></div>
+      <div><div class="n" id="mDays">0</div><div class="l">连续天数</div></div>
+    </div>
+    <div class="card">
+      <h3>各套题掌握度</h3>
+      <div id="mBars"></div>
+    </div>
+    <div class="card">
+      <h3>近 7 天</h3>
+      <div id="mWeek"></div>
+    </div>
+    <div class="card">
+      <h3>设置</h3>
+      <div class="row" id="mTheme"></div>
+      <div class="row" id="mSize" style="margin-top:10px"></div>
+      <div style="margin-top:14px" class="row">
+        <button class="btn soft" id="btnExport" style="flex:1">导出进度</button>
+        <button class="btn soft" id="btnImport" style="flex:1">导入进度</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn danger" id="btnReset">清空全部记录</button>
+      </div>
+      <p class="tiny" style="margin-top:12px">题库共 <b id="mTotal">0</b> 题 · 数据仅存于本机</p>
+    </div>
+    <div class="card">
+      <h3>题库构成</h3>
+      <div id="mSrcs" class="tiny"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-search">
+    <div class="card">
+      <input id="sInput" placeholder="输入关键词搜索题干" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)">
+      <div class="row" id="sResult" style="margin-top:12px"></div>
+    </div>
+    <div id="sList"></div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="practice" class="on"><span class="ic">✦</span>刷题</button>
+  <button data-tab="recite"><span class="ic">▤</span>背诵</button>
+  <button data-tab="wrong"><span class="ic">✗</span>错题</button>
+  <button data-tab="exam"><span class="ic">◷</span>考试</button>
+  <button data-tab="me"><span class="ic">☰</span>我的</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+<div class="sheetmask" id="sheetMask"></div>
+<div class="sheetbox" id="sheetBox"></div>
+<input type="file" id="fileImport" accept=".json" class="hide">
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
