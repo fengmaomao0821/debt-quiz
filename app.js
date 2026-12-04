@@ -15,6 +15,8 @@
     var raw = localStorage.getItem(KEY);
     if (raw) { var o = JSON.parse(raw); ST.rec = o.rec || {}; ST.fav = o.fav || {}; ST.days = o.days || {}; ST.exams = o.exams || []; ST.set = Object.assign(ST.set, o.set || {}); }
   } catch (e) { }
+  /* 套题细分已取消，清掉旧存档里的套题筛选，避免范围与实际显示不符 */
+  ST.set.fSource = ''; ST.set.rSource = '';
   function save() { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { toast('存储空间不足'); } }
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -82,16 +84,6 @@
       var b = el('button', 'chip sm' + (ST.set.fSubject === p[0] ? ' on' : ''), p[1]);
       b.onclick = function () { ST.set.fSubject = p[0]; ST.set.fSource = ''; save(); renderFilters(); };
       fs.appendChild(b);
-    });
-    var fsrc = $('#fSource'); fsrc.innerHTML = '';
-    var srcs = sourcesOf(ST.set.fSubject);
-    var all = el('button', 'chip sm' + (!ST.set.fSource ? ' on' : ''), '全部套题');
-    all.onclick = function () { ST.set.fSource = ''; save(); renderFilters(); };
-    fsrc.appendChild(all);
-    srcs.forEach(function (s) {
-      var b = el('button', 'chip sm' + (ST.set.fSource === s ? ' on' : ''), s.replace('中债', '中债·').replace('上清题库', '上清·'));
-      b.onclick = function () { ST.set.fSource = s; save(); renderFilters(); };
-      fsrc.appendChild(b);
     });
     var ft = $('#fType'); ft.innerHTML = '';
     [['', '全部题型'], ['单选', '单选'], ['多选', '多选'], ['判断', '判断']].forEach(function (p) {
@@ -260,17 +252,7 @@
       b.onclick = function () { ST.set.rSubject = p[0]; ST.set.rSource = ''; save(); renderReciteFilters(); };
       rs.appendChild(b);
     });
-    var rf = $('#rSource'); rf.innerHTML = '';
-    var sub = ST.set.rSubject || 0;
-    var all = el('button', 'chip sm' + (!ST.set.rSource ? ' on' : ''), '全部套题');
-    all.onclick = function () { ST.set.rSource = ''; save(); renderReciteFilters(); };
-    rf.appendChild(all);
-    sourcesOf(sub).forEach(function (s) {
-      var b = el('button', 'chip sm' + (ST.set.rSource === s ? ' on' : ''), s.replace('中债', '中债·').replace('上清题库', '上清·'));
-      b.onclick = function () { ST.set.rSource = s; save(); renderReciteFilters(); };
-      rf.appendChild(b);
-    });
-    $('#rPoolInfo').textContent = '当前范围共 ' + pool(sub, ST.set.rSource, '').length + ' 题';
+    $('#rPoolInfo').textContent = '当前范围共 ' + pool(ST.set.rSubject || 0, '', '').length + ' 题';
   }
 
   function startRecite(sub, src) {
@@ -539,11 +521,11 @@
     $('#mDays').textContent = streakDays();
     $('#mTotal').textContent = DATA.length;
 
-    var bars = sourcesOf(0).map(function (s) {
-      var qs = DATA.filter(function (q) { return q.s === s; });
+    var bars = [[1, '中债'], [2, '上清']].map(function (p) {
+      var qs = DATA.filter(function (q) { return q.j === p[0]; });
       var master = qs.filter(function (q) { var r = ST.rec[q.i]; return r && r.w && r.st >= 2; }).length;
       var pct = Math.round(master / qs.length * 100);
-      return '<div class="bar"><div class="nm">' + shortName(s) + '</div>' +
+      return '<div class="bar"><div class="nm">' + p[1] + '</div>' +
         '<div class="tr"><i style="width:' + pct + '%"></i></div><div class="pc">' + pct + '%</div></div>';
     });
     $('#mBars').innerHTML = bars.join('');
