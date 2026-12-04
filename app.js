@@ -10,13 +10,14 @@
   var DAY = 86400000;
 
   /* ---------- 状态 ---------- */
-  var ST = { rec: {}, fav: {}, days: {}, exams: [], set: { theme: 'auto', fs: '16', fSubject: 0, fSource: '', fType: '', mode: 'seq' } };
+  var ST = { rec: {}, fav: {}, days: {}, exams: [], set: { theme: 'auto', fs: '16', fSubject: 0, fSource: '', fType: '', mode: 'seq', pos: {} } };
   try {
     var raw = localStorage.getItem(KEY);
     if (raw) { var o = JSON.parse(raw); ST.rec = o.rec || {}; ST.fav = o.fav || {}; ST.days = o.days || {}; ST.exams = o.exams || []; ST.set = Object.assign(ST.set, o.set || {}); }
   } catch (e) { }
   /* 套题细分已取消，清掉旧存档里的套题筛选，避免范围与实际显示不符 */
   ST.set.fSource = ''; ST.set.rSource = '';
+  if (!ST.set.pos || typeof ST.set.pos !== 'object') ST.set.pos = {};
   function save() { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { toast('存储空间不足'); } }
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -73,6 +74,39 @@
 
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
+  /* 是否练过：答过任意一次即算 */
+  function practiced(id) { var r = ST.rec[id]; return !!(r && (r.r + r.w) > 0); }
+
+  /* 顺序模式的进度键：科目+题型 各记各的 */
+  function posKey() { return ST.set.fSubject + '|' + ST.set.fType; }
+
+  /* 随机队列：没练过的优先排前面，练过的按约 10% 比例跟在后面 */
+  function buildRandomQueue(ids) {
+    var fresh = [], seen = [];
+    ids.forEach(function (id) { (practiced(id) ? seen : fresh).push(id); });
+    fresh = shuffle(fresh);
+    seen = shuffle(seen);
+    if (!fresh.length) return seen;                  /* 全练过了，就整池复习 */
+    var quota = Math.round(fresh.length / 9);        /* 让旧题约占 10% */
+    if (quota > seen.length) quota = seen.length;
+    var q = fresh.concat(seen.slice(0, quota));
+    /* 新题不多了就把剩下的旧题补进来，避免一轮只有几道 */
+    if (q.length < 20) {
+      var rest = seen.slice(quota);
+      while (q.length < Math.min(20, ids.length) && rest.length) q.push(rest.pop());
+    }
+    return q;
+  }
+
+  /* 顺序队列：返回 { ids, start }，start 为上次刷到的位置（0 表示从头） */
+  function buildSeqQueue(ids) {
+    var key = posKey(), last = ST.set.pos[key];
+    if (!last) return { ids: ids, start: 0 };
+    var idx = ids.indexOf(last);
+    if (idx < 0) return { ids: ids, start: 0 };      /* 上次那题已不在当前范围 */
+    return { ids: ids, start: idx };
+  }
+
   function shortName(s) {
     return s.replace('中债真题2022.', '真题').replace('中债题库', '中债·').replace('上清题库', '上清·');
   }
@@ -95,8 +129,16 @@
       b.classList.toggle('on', b.dataset.mode === ST.set.mode);
       b.onclick = function () { ST.set.mode = b.dataset.mode; save(); renderFilters(); };
     });
-    var n = pool(ST.set.fSubject, ST.set.fSource, ST.set.fType).length;
-    $('#poolInfo').textContent = '当前范围共 ' + n + ' 题';
+    var p = pool(ST.set.fSubject, ST.set.fSource, ST.set.fType);
+    var info = '当前范围共 ' + p.length + ' 题';
+    if (ST.set.mode === 'seq') {
+      var sq = buildSeqQueue(p.map(function (q) { return q.i; }));
+      if (sq.start > 0) info = '共 ' + p.length + ' 题 · 上次刷到第 ' + (sq.start + 1) + ' 题，开始即接着刷';
+    } else {
+      var freshN = p.filter(function (q) { return !practiced(q.i); }).length;
+      info = '共 ' + p.length + ' 题 · 未练过 ' + freshN + ' 题，随机优先出新题';
+    }
+    $('#poolInfo').textContent = info;
     renderToday();
   }
 
@@ -115,11 +157,12 @@
   }
 
   /* ---------- 刷题会话 ---------- */
-  var P = { ids: [], i: 0, sel: [], graded: false, wrongCount: 0, done: 0, right: 0 };
+  var P = { ids: [], i: 0, sel: [], graded: false, wrongCount: 0, done: 0, right: 0, trackKey: null };
 
-  function startPractice(ids, title) {
+  function startPractice(ids, title, startAt, trackKey) {
     if (!ids.length) { toast('该范围没有题目'); return; }
-    P = { ids: ids, i: 0, sel: [], graded: false, wrongCount: 0, done: 0, right: 0 };
+    var s = Math.max(0, Math.min(startAt || 0, ids.length - 1));
+    P = { ids: ids, i: s, sel: [], graded: false, wrongCount: 0, done: 0, right: 0, trackKey: trackKey || null };
     $('#hBadge').textContent = title || (ids.length + ' 题');
     showView('quiz', 'practice');
     renderQ();
@@ -129,6 +172,12 @@
     var q = byId[P.ids[P.i]];
     if (!q) return;
     $('#qBar').style.width = ((P.i + 1) / P.ids.length * 100) + '%';
+    /* 顺序模式记住刷到哪一题，下次接着来；往回翻不倒退进度 */
+    if (P.trackKey) {
+      var mark = ST.set.pos[P.trackKey];
+      var at = mark ? P.ids.indexOf(mark) : -1;
+      if (at < 0 || P.i > at) { ST.set.pos[P.trackKey] = q.i; save(); }
+    }
     var fav = ST.fav[q.i] ? '★ 已收藏' : '☆ 收藏';
     $('#btnFav').textContent = fav;
     $('#btnFav').style.color = ST.fav[q.i] ? 'var(--fav)' : '';
@@ -217,14 +266,16 @@
 
   function nextQ() {
     if (!P.graded) { if (!P.sel.length) { toast('先选一个答案'); return; } grade(); return; }
-    if (P.i + 1 >= P.ids.length) { finishPractice(); return; }
+    if (P.i + 1 >= P.ids.length) { finishPractice(true); return; }
     P.i++; P.sel = []; P.graded = false; renderQ(); window.scrollTo(0, 0);
   }
   function prevQ() {
     if (P.i === 0) return;
     P.i--; P.sel = []; P.graded = false; renderQ(); window.scrollTo(0, 0);
   }
-  function finishPractice() {
+  function finishPractice(natural) {
+    /* 顺序模式刷完一整轮，把进度清掉，下次从第一章重新开始 */
+    if (natural && P.trackKey) { delete ST.set.pos[P.trackKey]; save(); }
     var rate = P.done ? Math.round(P.right / P.done * 100) : 0;
     $('#hBadge').textContent = '已完成';
     showView('result', 'practice');
@@ -641,9 +692,17 @@
     $('#sInput').oninput = doSearch;
 
     $('#btnStart').onclick = function () {
-      var ids = pool(ST.set.fSubject, ST.set.fSource, ST.set.fType).map(function (q) { return q.i; });
-      if (ST.set.mode === 'rand') ids = shuffle(ids);
-      startPractice(ids, (ST.set.mode === 'rand' ? '随机 ' : '顺序 ') + ids.length + ' 题');
+      var raw = pool(ST.set.fSubject, ST.set.fSource, ST.set.fType).map(function (q) { return q.i; });
+      if (!raw.length) { toast('该范围没有题目'); return; }
+      if (ST.set.mode === 'rand') {
+        var rq = buildRandomQueue(raw);
+        var freshN = rq.filter(function (id) { return !practiced(id); }).length;
+        startPractice(rq, '随机 ' + rq.length + ' 题 · 新 ' + freshN);
+      } else {
+        var sq = buildSeqQueue(raw);
+        var left = sq.ids.length - sq.start;
+        startPractice(sq.ids, sq.start > 0 ? '顺序 · 剩 ' + left + ' 题' : '顺序 ' + sq.ids.length + ' 题', sq.start, posKey());
+      }
     };
     $('#btnNext').onclick = nextQ;
     $('#btnPrev').onclick = prevQ;
