@@ -1,5 +1,5 @@
 /* 离线缓存 */
-var CACHE = 'zzsq-v3';
+var CACHE = 'zzsq-v4';
 var ASSETS = ['./', './index.html', './app.js', './data.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {

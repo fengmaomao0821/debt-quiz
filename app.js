@@ -286,6 +286,7 @@
       '<div><div class="n">' + rate + '%</div><div class="l">正确率</div></div></div>' +
       '<p class="tiny">答错的题已自动进入错题本，会在 1 天后安排复习。</p>';
     $('#resList').innerHTML = '';
+    $('#btnResList').classList.add('hide');
     document.querySelectorAll('#v-result .actions').forEach(function (x) { x.remove(); });
     var acts = el('div', 'actions');
     var b1 = el('button', 'btn', '继续刷题'); b1.onclick = function () { showView('practice', 'practice'); };
@@ -533,6 +534,7 @@
         return '<div class="bar"><div class="nm">' + t + '</div><div class="tr"><i style="width:' + Math.round(b.r / b.n * 100) + '%"></i></div><div class="pc">' + b.r + '/' + b.n + '</div></div>';
       }).join('') + '</div>';
     var list = $('#resList'); list.innerHTML = '';
+    $('#btnResList').classList.remove('hide');
     var wrongIds = E.ids.filter(function (id) {
       var q = byId[id], mine = (E.ans[id] || []).slice().sort().join('');
       return mine !== q.a.split('').sort().join('');
