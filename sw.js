@@ -1,9 +1,16 @@
-/* 离线缓存 */
-var CACHE = 'zzsq-v4';
-var ASSETS = ['./', './index.html', './app.js', './data.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
+/* 离线缓存：全部走网络优先，刷新即拿到最新文件；断网时才用缓存兜底 */
+var CACHE = 'zzsq-v5';
+var ASSETS = ['./', './index.html', './version.js', './app.js', './data.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(
+    caches.open(CACHE).then(function (c) {
+      /* 单个文件失败不影响安装 */
+      return Promise.all(ASSETS.map(function (u) {
+        return c.add(new Request(u, { cache: 'reload' })).catch(function () { });
+      }));
+    }).then(function () { return self.skipWaiting(); })
+  );
 });
 
 self.addEventListener('activate', function (e) {
@@ -14,27 +21,24 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
-
-  /* 页面本身优先走网络，保证更新能及时生效；断网再回落缓存 */
-  if (e.request.mode === 'navigate') {
-    e.respondWith(
-      fetch(e.request).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put(e.request, copy); }).catch(function () { });
-        return res;
-      }).catch(function () { return caches.match(e.request).then(function (hit) { return hit || caches.match('./index.html'); }); })
-    );
-    return;
-  }
+  var url = new URL(e.request.url);
+  if (url.origin !== location.origin) return;
 
   e.respondWith(
-    caches.match(e.request).then(function (hit) {
-      if (hit) return hit;
-      return fetch(e.request).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put(e.request, copy); }).catch(function () { });
+    fetch(new Request(e.request.url, { cache: 'no-store', credentials: 'same-origin' }))
+      .then(function (res) {
+        if (res && res.ok && res.type === 'basic') {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(e.request, copy); }).catch(function () { });
+        }
         return res;
-      }).catch(function () { return caches.match('./index.html'); });
-    })
+      })
+      .catch(function () {
+        return caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
+          if (hit) return hit;
+          if (e.request.mode === 'navigate') return caches.match('./index.html');
+          return Response.error();
+        });
+      })
   );
 });
