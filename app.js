@@ -145,13 +145,13 @@
   function renderToday() {
     var d = ST.days[today()] || { n: 0, r: 0 };
     var due = wrongList(true).length;
-    var wrong = wrongList(false).length;
+    var wrong = wrongList(false, 0, true).length;
     $('#todayCard').innerHTML =
       '<h3>今日进度</h3>' +
       '<div class="stat">' +
       '<div><div class="n">' + d.n + '</div><div class="l">今日做题</div></div>' +
       '<div><div class="n">' + (d.n ? Math.round(d.r / d.n * 100) : 0) + '%</div><div class="l">今日正确率</div></div>' +
-      '<div><div class="n">' + wrong + '</div><div class="l">错题待清</div></div>' +
+      '<div><div class="n">' + wrong + '</div><div class="l">错题本</div></div>' +
       '</div>' +
       (due > 0 ? '<p class="tiny" style="margin:10px 0 0;color:var(--accent)">有 ' + due + ' 道错题到复习时间了</p>' : '<p class="tiny" style="margin:10px 0 0">' + (d.n ? '保持节奏，继续加油' : '今天还没开始，先来 10 道热身') + '</p>');
   }
@@ -252,7 +252,7 @@
       r.due = Date.now() + gap * DAY;
       P.right++;
     } else {
-      r.w++; r.st = 0;
+      r.w++; r.st = 0; r.wb = true;
       r.due = Date.now() + DAY;
       P.wrongCount++;
     }
@@ -349,7 +349,7 @@
     var r = recOf(q.i);
     r.last = Date.now();
     if (ok) { r.r++; r.st = (r.st || 0) + 1; r.due = Date.now() + [1, 3, 7, 15][Math.min(r.st - 1, 3)] * DAY; }
-    else { r.w++; r.st = 0; r.due = Date.now() + DAY; }
+    else { r.w++; r.st = 0; r.wb = true; r.due = Date.now() + DAY; }
     var d = dayRec(); d.n++; if (ok) d.r++;
     save();
     if (R.i + 1 >= R.ids.length) {
@@ -362,31 +362,42 @@
   }
 
   /* ---------- 错题 ---------- */
-  function wrongList(dueOnly, subject) {
+  /* includeMastered=true 时连"已经答对"的也一起返回；错题本只认手动移除 */
+  function wrongList(dueOnly, subject, includeMastered) {
     var out = [];
     for (var id in ST.rec) {
       var r = ST.rec[id];
       if (!r.w) continue;
-      if (r.st >= 2) continue;
+      if (r.wb === false) continue;
+      if (!includeMastered && r.st >= 2) continue;
       if (dueOnly && r.due > Date.now()) continue;
       var q = byId[id];
       if (!q) continue;
       if (subject && q.j !== subject) continue;
-      out.push({ id: +id, due: r.due, w: r.w, st: r.st });
+      out.push({ id: +id, due: r.due, w: r.w, st: r.st || 0 });
     }
     out.sort(function (a, b) { return a.due - b.due; });
     return out;
   }
   function masteredCount() {
     var n = 0;
-    for (var id in ST.rec) { if (ST.rec[id].w && ST.rec[id].st >= 2) n++; }
+    for (var id in ST.rec) { var r = ST.rec[id]; if (r.w && r.wb !== false && r.st >= 2) n++; }
     return n;
+  }
+  function dropWrong(id) {
+    var r = ST.rec[id];
+    if (!r) return;
+    r.wb = false;
+    save();
+    renderWrong();
+    renderToday();
+    toast('已从错题本移除');
   }
 
   function renderWrong() {
-    var wl = wrongList(false, ST.set.wSubject || 0);
+    var wl = wrongList(false, ST.set.wSubject || 0, true);
     $('#wTotal').textContent = wl.length;
-    $('#wDue').textContent = wrongList(true, ST.set.wSubject || 0).length;
+    $('#wDue').textContent = wrongList(true, ST.set.wSubject || 0, false).length;
     $('#wFixed').textContent = masteredCount();
     var wf = $('#wFilter'); wf.innerHTML = '';
     [[0, '全部'], [1, '中债'], [2, '上清']].forEach(function (p) {
@@ -395,15 +406,27 @@
       wf.appendChild(b);
     });
     var list = $('#wList'); list.innerHTML = '';
-    if (!wl.length) { list.innerHTML = '<p class="tiny" style="padding:10px 0">还没有错题。答错的题会自动进这里，连续答对 2 次后自动移出。</p>'; return; }
+    if (!wl.length) { list.innerHTML = '<p class="tiny" style="padding:10px 0">还没有错题。答错的题会自动进这里，只能手动移除；答对后仍保留，标注为已答对。</p>'; return; }
     wl.slice(0, 60).forEach(function (x, idx) {
       var q = byId[x.id];
       var item = el('div', 'item');
       var overdue = x.due <= Date.now();
+      var fixed = x.st >= 2;
       item.innerHTML = '<div class="no">' + (idx + 1) + '</div><div class="txt">' +
         '<div>' + esc(q.q.length > 80 ? q.q.slice(0, 80) + '…' : q.q) + '</div>' +
-        '<div class="tiny" style="margin-top:4px">' + SUBJECT[q.j] + ' · ' + q.s + ' · 错 ' + x.w + ' 次 · ' + (overdue ? '该复习了' : '已排复习') + '</div>' +
-        '</div>';
+        '<div class="tiny" style="margin-top:4px">' + SUBJECT[q.j] + ' · ' + q.s + ' · 错 ' + x.w + ' 次 · ' +
+        (fixed
+          ? '<span style="color:var(--ok);font-weight:600">已答对 ' + x.st + ' 次</span>'
+          : (overdue ? '该复习了' : '已排复习')) +
+        '</div></div>';
+      var del = el('button', 'chip sm', '移除');
+      del.style.alignSelf = 'center';
+      del.onclick = function (ev) {
+        ev.stopPropagation();
+        if (!confirm('把这题从错题本移除？')) return;
+        dropWrong(x.id);
+      };
+      item.appendChild(del);
       item.onclick = function () { startPractice([x.id], '错题'); };
       list.appendChild(item);
     });
@@ -511,7 +534,7 @@
       byType[q.t].n++; if (ok) byType[q.t].r++;
       var r = recOf(id); r.last = Date.now();
       if (ok) { r.r++; r.st = (r.st || 0) + 1; r.due = Date.now() + [1, 3, 7, 15][Math.min(r.st - 1, 3)] * DAY; }
-      else { r.w++; r.st = 0; r.due = Date.now() + DAY; }
+      else { r.w++; r.st = 0; r.wb = true; r.due = Date.now() + DAY; }
     });
     var total = E.ids.length;
     var rate = Math.round(right / total * 100);
@@ -613,6 +636,29 @@
     var cnt = {};
     DATA.forEach(function (q) { cnt[q.s] = (cnt[q.s] || 0) + 1; });
     $('#mSrcs').innerHTML = Object.keys(cnt).map(function (s) { return s + ' ' + cnt[s] + ' 题'; }).join(' · ');
+
+    var bd = window.BUILD || { v: '未标注', t: '--' };
+    $('#mVer').innerHTML = '当前版本 <b>' + bd.v + '</b><br>上传时间 ' + bd.t +
+      '<br><span id="mVerTip" style="color:var(--sub)">正在核对线上最新版…</span>';
+    checkLatest();
+  }
+
+  function checkLatest() {
+    fetch('./version.js?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (txt) {
+      var mv = /v:\s*'([^']+)'/.exec(txt), mt = /t:\s*'([^']+)'/.exec(txt);
+      var tip = document.getElementById('mVerTip');
+      if (!tip) return;
+      if (mv && window.BUILD && mv[1] !== window.BUILD.v) {
+        tip.style.color = 'var(--accent)';
+        tip.textContent = '线上已有新版 ' + mv[1] + '（' + (mt ? mt[1] : '') + '），下拉刷新即可更新';
+      } else {
+        tip.style.color = 'var(--ok)';
+        tip.textContent = '已是最新版本';
+      }
+    }).catch(function () {
+      var tip = document.getElementById('mVerTip');
+      if (tip) tip.textContent = '离线状态，无法核对线上版本';
+    });
   }
 
   function streakDays() {
@@ -723,7 +769,7 @@
       startPractice(ids, '待复习 ' + ids.length + ' 题');
     };
     $('#btnWAll').onclick = function () {
-      var ids = wrongList(false, ST.set.wSubject || 0).map(function (x) { return x.id; });
+      var ids = wrongList(false, ST.set.wSubject || 0, true).map(function (x) { return x.id; });
       if (!ids.length) { toast('错题本是空的'); return; }
       startPractice(shuffle(ids), '错题 ' + ids.length + ' 题');
     };
@@ -795,6 +841,11 @@
   renderExam();
   renderMe();
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        /* 每次打开都主动检查一次是否有新版 */
+        reg.update().catch(function () { });
+      }).catch(function () { });
+    });
   }
 })();
