@@ -217,7 +217,7 @@ html[data-theme="dark"] .tag.type{background:#1b2a3c;color:var(--primary-2)}
     <div class="stat" style="margin-bottom:12px">
       <div><div class="n" id="wTotal">0</div><div class="l">错题总数</div></div>
       <div><div class="n" id="wDue">0</div><div class="l">今日待复习</div></div>
-      <div><div class="n" id="wFixed">0</div><div class="l">已消灭</div></div>
+      <div><div class="n" id="wFixed">0</div><div class="l">已答对</div></div>
     </div>
     <div class="row" style="margin-bottom:12px" id="wFilter"></div>
     <div class="card">
@@ -293,6 +293,10 @@ html[data-theme="dark"] .tag.type{background:#1b2a3c;color:var(--primary-2)}
       <h3>题库构成</h3>
       <div id="mSrcs" class="tiny"></div>
     </div>
+    <div class="card">
+      <h3>版本信息</h3>
+      <div class="tiny" id="mVer" style="line-height:1.8">--</div>
+    </div>
   </section>
 
   <section class="view" id="v-search">
@@ -317,6 +321,7 @@ html[data-theme="dark"] .tag.type{background:#1b2a3c;color:var(--primary-2)}
 <div class="sheetbox" id="sheetBox"></div>
 <input type="file" id="fileImport" accept=".json" class="hide">
 
+<script src="version.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>
